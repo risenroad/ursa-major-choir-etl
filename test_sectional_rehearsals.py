@@ -209,4 +209,18 @@ check(
     "Смена партии не обнуляет стаж",
     lookup[("2026-11-08", "1")][field] == 2,
 )
+check(
+    "Количество столбцов соответствует заголовку",
+    all(len(row) == len(header) for row in rows),
+)
+
+check(
+    "Заголовки столбцов уникальны",
+    len(header) == len(set(header)),
+)
+
+check(
+    "Количество строк витрины не изменилось",
+    len(rows) == len(fact_attendance),
+)
 print("\nALL TESTS PASSED")
