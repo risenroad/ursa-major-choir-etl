@@ -205,7 +205,7 @@ def main() -> None:
         overwrite_range(
             service=service,
             spreadsheet_id=target_spreadsheet_id,
-            range_a1="dim_chorister!A1:F",
+            range_a1="dim_chorister!A1:G",
             rows=dim_chorister_rows,
         )
 

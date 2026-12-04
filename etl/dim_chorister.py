@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Sequence, Tuple
+
+from etl.fact_attendance import DATE_COLUMNS_START_INDEX, _normalize_date_to_iso
 
 
 DIM_CHORISTER_HEADER = [
@@ -10,6 +12,7 @@ DIM_CHORISTER_HEADER = [
     "tgid",
     "full_name",
     "joined_date",
+    "exit_date",
     "created_at",
     "updated_at",
 ]
@@ -34,6 +37,50 @@ def _normalize_name(full_name: str) -> str:
     # Keep word characters (including Unicode letters) and underscore.
     name = re.sub(r"[^\w_]+", "", name, flags=re.UNICODE)
     return name
+
+
+def _add_one_day(iso: str) -> str:
+    return (datetime.strptime(iso, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def _cell_is_empty(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not str(value).strip())
+
+
+def _last_attended_iso(header: Sequence[Any], row: Sequence[Any]) -> str:
+    """Max rehearsal_date (ISO) on this RAW row where the attendance cell is non-empty."""
+    last = ""
+    for idx in range(DATE_COLUMNS_START_INDEX, len(header)):
+        date_str = _get_safe(header, idx)
+        if not date_str:
+            continue
+        iso = _normalize_date_to_iso(date_str)
+        if not iso:
+            continue
+        raw_val = row[idx] if idx < len(row) else None
+        if _cell_is_empty(raw_val):
+            continue
+        if iso > last:
+            last = iso
+    return last
+
+
+def _last_day_in_choir_iso(joined_date: str, header: Sequence[Any], row: Sequence[Any]) -> str:
+    """Last inclusive day in choir on this RAW row: last visit, else joined_date."""
+    last_attended = _last_attended_iso(header, row)
+    if last_attended:
+        return last_attended
+    return _normalize_date_to_iso(joined_date)
+
+
+def _exit_date_iso(tag: str, joined_date: str, header: Sequence[Any], row: Sequence[Any]) -> str:
+    """For ex-* rows: day after last visit, or joined_date if never attended. Else empty."""
+    if _extract_voice_part_and_active(tag)["is_active"]:
+        return ""
+    last_attended = _last_attended_iso(header, row)
+    if last_attended:
+        return _add_one_day(last_attended)
+    return _normalize_date_to_iso(joined_date)
 
 
 def _make_chorister_id(
@@ -94,6 +141,7 @@ def build_dim_chorister_from_raw(
 
         joined_date = _get_safe(row, joined_idx)
         tgid = _get_safe(row, tgid_idx) if tgid_idx is not None else ""
+        exit_date = _exit_date_iso(tag, joined_date, header, row)
 
         chorister_id = _make_chorister_id(
             full_name=full_name,
@@ -112,6 +160,7 @@ def build_dim_chorister_from_raw(
                 tgid,
                 full_name,
                 joined_date,
+                exit_date,
                 now_iso,
                 now_iso,
             ]
@@ -223,14 +272,21 @@ def build_dim_chorister_assignment_from_raw(
                 normalized_name,
                 chorister_id,
             )
-            current_is_active = _extract_voice_part_and_active(tag)["is_active"]
-            for override in overrides:
+            currently_in_choir = _extract_voice_part_and_active(tag)["is_active"]
+            last_day_iso = _last_day_in_choir_iso(joined_date, header, row)
+            for i, override in enumerate(overrides):
                 voice_part = override["voice_part"].strip().lower()
                 valid_from = override["valid_from"]
                 valid_to = override.get("valid_to", "")
-                # Open period (no valid_to): status from current RAW Tag (e.g. exAlto -> inactive).
-                # Closed historical periods: member was active in the choir during that voice part.
-                is_active = current_is_active if not valid_to else True
+                is_last = i == len(overrides) - 1
+                # Closed historical periods: member was in the choir in that voice part.
+                # Open period of a current member: still active.
+                # Open period of ex: close on last visit so past months stay in stats.
+                if is_last and not valid_to and not currently_in_choir:
+                    valid_to = last_day_iso
+                    is_active = True
+                else:
+                    is_active = currently_in_choir if not valid_to else True
 
                 assignment_id = f"{override_chorister_id} | {voice_part} | {valid_from}"
                 rows.append(
@@ -247,9 +303,15 @@ def build_dim_chorister_assignment_from_raw(
 
         vp_info = _extract_voice_part_and_active(tag)
         voice_part = vp_info["voice_part"]
-        is_active = vp_info["is_active"]
+        currently_in_choir = vp_info["is_active"]
         valid_from = joined_date
-        valid_to = ""
+        # Assignment.is_active is as-of that period (in choir then), not "currently ex".
+        if currently_in_choir:
+            is_active = True
+            valid_to = ""
+        else:
+            is_active = True
+            valid_to = _last_day_in_choir_iso(joined_date, header, row)
 
         assignment_id = f"{chorister_id} | {voice_part} | {valid_from}"
 
