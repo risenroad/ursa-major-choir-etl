@@ -118,6 +118,7 @@ MART_ATTENDANCE_HEADER = [
     "attended_flag",
     "missed_flag",
     "available_flag",
+    "cumulative_available_rehearsals",
 ]
 
 
@@ -294,8 +295,114 @@ def build_mart_attendance(
             missed_flag,
             available_flag,
         ])
-    return (MART_ATTENDANCE_HEADER, rows)
+        # Column indices
+    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
+    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
+    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
 
+    # Cumulative available rehearsals per chorister
+    cumulative_by_chorister = {}
+
+    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
+        chorister_id = row[id_idx]
+
+        cumulative_by_chorister[chorister_id] = (
+            cumulative_by_chorister.get(chorister_id, 0)
+            + row[available_idx]
+        )
+
+        row.append(cumulative_by_chorister[chorister_id])
+
+        # Column indices
+    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
+    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
+    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
+
+    # Cumulative available rehearsals per chorister
+    cumulative_by_chorister = {}
+
+    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
+        chorister_id = row[id_idx]
+
+        cumulative_by_chorister[chorister_id] = (
+            cumulative_by_chorister.get(chorister_id, 0)
+            + row[available_idx]
+        )
+
+        row.append(cumulative_by_chorister[chorister_id])
+
+        # Column indices
+    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
+    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
+    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
+
+    # Cumulative available rehearsals per chorister
+    cumulative_by_chorister = {}
+
+    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
+        chorister_id = row[id_idx]
+
+        cumulative_by_chorister[chorister_id] = (
+            cumulative_by_chorister.get(chorister_id, 0)
+            + row[available_idx]
+        )
+
+        row.append(cumulative_by_chorister[chorister_id])
+
+    # Column indices
+    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
+    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
+    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
+
+    # Cumulative available rehearsals per chorister
+    cumulative_by_chorister = {}
+
+    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
+        chorister_id = row[id_idx]
+
+        cumulative_by_chorister[chorister_id] = (
+            cumulative_by_chorister.get(chorister_id, 0)
+            + row[available_idx]
+        )
+
+        row.append(cumulative_by_chorister[chorister_id])
+
+    # Column indices
+    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
+    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
+    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
+
+    # Cumulative available rehearsals per chorister
+    cumulative_by_chorister = {}
+
+    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
+        chorister_id = row[id_idx]
+
+        cumulative_by_chorister[chorister_id] = (
+            cumulative_by_chorister.get(chorister_id, 0)
+            + row[available_idx]
+        )
+
+        row.append(cumulative_by_chorister[chorister_id])
+
+    # Column indices
+    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
+    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
+    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
+    # Cumulative available rehearsals per chorister
+    cumulative_by_chorister = {}
+
+    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
+        chorister_id = row[id_idx]
+
+        cumulative_by_chorister[chorister_id] = (
+            cumulative_by_chorister.get(chorister_id, 0)
+            + row[available_idx]
+            )
+
+        row.append(cumulative_by_chorister[chorister_id])
+
+    return (MART_ATTENDANCE_HEADER, rows)
 
 # --- mart_song_rehearsal -------------------------------------------------------
 
