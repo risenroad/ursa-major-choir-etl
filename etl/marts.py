@@ -152,6 +152,48 @@ def _joined_date_iso_for_available(ch: dict, chorister_id: str) -> str:
     return iso
 
 
+def _get_invited_parts_by_date(
+    fact_attendance: List[dict],
+    assignments: List[dict],
+) -> dict[str, set[str]]:
+
+    invited_parts: dict[str, set[str]] = {}
+
+    for fa in fact_attendance:
+        rehearsal_date = (
+            _normalize_date_to_iso(fa.get("rehearsal_date"))
+            or _safe_str(fa.get("rehearsal_date"))
+        )
+
+        if not rehearsal_date:
+            continue
+
+        hours = _safe_float(fa.get("hours_attended"))
+
+        if hours <= 0:
+            continue
+
+        chorister_id = _safe_str(fa.get("chorister_id"))
+
+        voice_part = _get_voice_part_for_date(
+            chorister_id,
+            rehearsal_date,
+            assignments,
+        )
+
+        if not voice_part:
+            print(
+                f"WARNING: Unknown voice part: "
+                f"{chorister_id}, {rehearsal_date}"
+            )
+            continue
+
+        invited_parts.setdefault(
+            rehearsal_date, set()
+        ).add(voice_part)
+
+    return invited_parts
+
 def build_mart_attendance(
     dim_chorister: List[dict],
     dim_chorister_assignment: List[dict],
@@ -165,6 +207,10 @@ def build_mart_attendance(
     """
     chorister_by_id: dict[str, dict] = {_safe_str(r.get("chorister_id")): r for r in dim_chorister if _safe_str(r.get("chorister_id"))}
     max_hours_by_date = _max_hours_by_rehearsal_date(fact_attendance)
+    invited_parts_by_date = _get_invited_parts_by_date(
+        fact_attendance,
+        dim_chorister_assignment,
+    )
 
     rows: List[List[Any]] = []
     for fa in fact_attendance:
@@ -174,8 +220,7 @@ def build_mart_attendance(
             rehearsal_date_iso = _safe_str(rehearsal_date_raw)
         chorister_id = _safe_str(fa.get("chorister_id"))
         hours = _safe_float(fa.get("hours_attended"))
-        missed_flag_val = _safe_float(fa.get("missed_flag"), 0.0)
-        missed_flag = 1 if missed_flag_val != 0 else 0
+
 
         ch = chorister_by_id.get(chorister_id) or {}
         full_name = _safe_str(ch.get("full_name"))
@@ -189,11 +234,50 @@ def build_mart_attendance(
         assignment = _get_assignment_for_date(chorister_id, rehearsal_date_iso, dim_chorister_assignment)
         voice_part = _safe_str(assignment.get("voice_part")) if assignment else ""
         attended_flag = 1 if hours > 0 else 0
-        still_in_window = (not exit_date_iso) or (rehearsal_date_iso < exit_date_iso)
-        available_flag = 1 if (joined_date_iso and rehearsal_date_iso >= joined_date_iso and still_in_window) else 0
-        # As of this rehearsal, not "currently tagged ex". Past months keep leavers in the roster.
-        is_active = _is_active_from_assignment(assignment) and available_flag == 1
-        available_hours = max_hours_by_date.get(rehearsal_date_iso, 0.0)
+        still_in_window = (
+            not exit_date_iso
+            or rehearsal_date_iso < exit_date_iso
+        )
+
+        # Хорист состоял в хоре на дату репетиции
+        is_member = bool(
+            joined_date_iso
+            and rehearsal_date_iso >= joined_date_iso
+            and still_in_window
+        )
+
+        # Партии, приглашённые на репетицию
+        invited_parts = invited_parts_by_date.get(
+            rehearsal_date_iso, set()
+        )
+
+        # Была ли приглашена партия хориста
+        is_invited = (
+            voice_part in invited_parts
+            or attended_flag == 1
+        )
+
+        # Репетиция доступна хористу
+        available_flag = int(is_member and is_invited)
+
+        # Активность не зависит от приглашения
+        is_active = (
+            _is_active_from_assignment(assignment)
+            and is_member
+        )
+
+        # Доступные репетиционные часы
+        available_hours = (
+            max_hours_by_date.get(rehearsal_date_iso, 0.0)
+            if available_flag == 1
+            else 0.0
+        )
+
+        # Пропуск только доступной репетиции
+        missed_flag = int(
+            available_flag == 1
+            and attended_flag == 0
+        )
 
         rows.append([
             rehearsal_date_iso,

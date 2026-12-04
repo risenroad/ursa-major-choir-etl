@@ -89,6 +89,24 @@ def compute_current_missed_streak(
 
     Returns list of dicts: full_name, voice_part, streak_len, missed_dates (up to 10), chorister_id.
     """
+    # Последняя запись о каждом хористе,
+    # включая недоступные репетиции
+    latest_by_chorister = {}
+
+    for r in mart_attendance_rows:
+        cid = str(r.get("chorister_id") or "").strip()
+        date = _date_iso(r.get("rehearsal_date"))
+
+        if not cid or not date:
+            continue
+
+        previous = latest_by_chorister.get(cid)
+
+        if previous is None or date > _date_iso(
+            previous.get("rehearsal_date")
+        ):
+            latest_by_chorister[cid] = r
+
     rows = _normalize_available_rows(mart_attendance_rows)
     if not rows:
         return []
@@ -121,7 +139,8 @@ def compute_current_missed_streak(
     for chorister_id, crows in by_chorister.items():
         crows_sorted = sorted(crows, key=lambda x: x["rehearsal_date"], reverse=True)
         # is_active from the most recent rehearsal row
-        is_active = crows_sorted[0].get("is_active", False)
+        latest_row = latest_by_chorister.get(chorister_id, {})
+        is_active = _flag(latest_row.get("is_active")) == 1
         if not is_active:
             continue
 
@@ -197,11 +216,13 @@ def format_alert_message(
         parts.append("")  # отступ 1 строка
     if not violators:
         parts.append(
-            f"✅ На последних {streak_threshold} репетициях был полный состав хористов."
+            f"✅ Нет хористов, пропустивших "
+            f"{streak_threshold} доступных репетиции подряд."
         )
     else:
         parts.append(
-            f"⚠️ Хористы, пропустившие последние {streak_threshold} репетиции:"
+            f"⚠️ Хористы, пропустившие "
+            f"{streak_threshold} доступных репетиций подряд:"
         )
         parts.append("")
         for i, v in enumerate(violators, 1):
