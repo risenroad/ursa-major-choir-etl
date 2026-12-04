@@ -81,7 +81,7 @@ def compute_current_missed_streak(
 ) -> List[dict]:
     """Find active choristers whose current consecutive miss streak is >= streak_threshold.
 
-    - Only rows with available_flag=1 are considered (rehearsal_date >= joined_date).
+    - Only rows with available_flag=1 are considered (joined and not yet exited on that date).
     - Rehearsal dates are taken from the data; window = last lookback_weeks from the latest date.
     - For each chorister, streak is counted from the end of sorted dates (newest first):
       count consecutive missed_flag==1; stop at first attended_flag==1 or missed_flag==0.

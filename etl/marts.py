@@ -109,6 +109,7 @@ MART_ATTENDANCE_HEADER = [
     "chorister_id",
     "full_name",
     "joined_date",
+    "exit_date",
     "voice_part",
     "tgid",
     "is_active",
@@ -158,7 +159,8 @@ def build_mart_attendance(
 ) -> tuple[List[str], List[List[Any]]]:
     """Build mart_attendance: one row per chorister_id + rehearsal_date. Returns (header, rows).
 
-    missed_flag from fact_attendance; available_flag = 1 if rehearsal_date >= joined_date else 0.
+    missed_flag from fact_attendance.
+    available_flag = 1 if joined_date <= rehearsal_date and (no exit_date or rehearsal_date < exit_date).
     available_hours = max hours_attended on that rehearsal_date across all choristers (from fact).
     """
     chorister_by_id: dict[str, dict] = {_safe_str(r.get("chorister_id")): r for r in dim_chorister if _safe_str(r.get("chorister_id"))}
@@ -181,12 +183,16 @@ def build_mart_attendance(
         joined_date_raw = ch.get("joined_date")
         joined_date_iso = _joined_date_iso_for_available(ch, chorister_id)
         joined_date_display = _normalize_date_to_iso(joined_date_raw) or _safe_str(joined_date_raw)
+        exit_date_raw = ch.get("exit_date")
+        exit_date_iso = _normalize_date_to_iso(exit_date_raw) if _safe_str(exit_date_raw) else ""
 
         assignment = _get_assignment_for_date(chorister_id, rehearsal_date_iso, dim_chorister_assignment)
         voice_part = _safe_str(assignment.get("voice_part")) if assignment else ""
-        is_active = _is_active_from_assignment(assignment)
         attended_flag = 1 if hours > 0 else 0
-        available_flag = 1 if (joined_date_iso and rehearsal_date_iso >= joined_date_iso) else 0
+        still_in_window = (not exit_date_iso) or (rehearsal_date_iso < exit_date_iso)
+        available_flag = 1 if (joined_date_iso and rehearsal_date_iso >= joined_date_iso and still_in_window) else 0
+        # As of this rehearsal, not "currently tagged ex". Past months keep leavers in the roster.
+        is_active = _is_active_from_assignment(assignment) and available_flag == 1
         available_hours = max_hours_by_date.get(rehearsal_date_iso, 0.0)
 
         rows.append([
@@ -194,6 +200,7 @@ def build_mart_attendance(
             chorister_id,
             full_name,
             joined_date_display,
+            exit_date_iso,
             voice_part,
             tgid,
             is_active,
@@ -252,6 +259,7 @@ MART_CHORISTER_SONG_HEADER = [
     "chorister_id",
     "full_name",
     "joined_date",
+    "exit_date",
     "voice_part",
     "song_id",
     "song_name",
@@ -302,6 +310,7 @@ def build_mart_chorister_song(
             ch = chorister_by_id.get(chorister_id) or {}
             full_name = _safe_str(ch.get("full_name"))
             joined_date = _safe_str(ch.get("joined_date"))
+            exit_date = _safe_str(ch.get("exit_date"))
             voice_part = _get_voice_part_for_date(chorister_id, rehearsal_date_iso, dim_chorister_assignment)
             for song_id, minutes in songs:
                 song = song_by_id.get(song_id) or {}
@@ -312,6 +321,7 @@ def build_mart_chorister_song(
                     chorister_id,
                     full_name,
                     joined_date,
+                    exit_date,
                     voice_part,
                     song_id,
                     song_name,

@@ -21,6 +21,7 @@ def _tables_from_raw(raw_values: list[list]) -> tuple[list[dict], list[dict]]:
             "tgid": r[1],
             "full_name": r[2],
             "joined_date": r[3],
+            "exit_date": r[4],
         }
         for r in dim_rows[1:]
     ]
@@ -134,7 +135,8 @@ def test_override_open_period_uses_raw_ex_tag_for_is_active() -> None:
     assert by_date["2024-06-16"][header.index("is_active")] is True
     assert by_date["2024-06-16"][header.index("voice_part")] == "soprano"
     assert by_date["2024-11-01"][header.index("is_active")] is False
-    assert by_date["2024-11-01"][header.index("voice_part")] == "alto"
+    assert by_date["2024-11-01"][header.index("available_flag")] == 0
+    assert dim[0]["exit_date"] == "2024-06-17"
 
 
 def test_override_open_period_active_tag() -> None:
@@ -154,3 +156,71 @@ def test_override_open_period_active_tag() -> None:
     header, rows = build_mart_attendance(dim, assign, facts)
     assert rows[0][header.index("is_active")] is True
     assert rows[0][header.index("voice_part")] == "alto"
+    assert dim[0]["exit_date"] == ""
+
+
+def test_ex_tag_keeps_past_month_in_available_stats() -> None:
+    """Marking someone ex later must not drop them from earlier rehearsals they were in for."""
+    raw = [
+        ["Tag", "Joined", "tgid", "Who", "06.10.24", "13.10.24", "03.11.24"],
+        ["exAlto", "01.09.24", "", "Иван", "2", "", ""],
+    ]
+    dim, assign = _tables_from_raw(raw)
+    assert dim[0]["exit_date"] == "2024-10-07"
+    assert assign[0]["valid_to"] == "2024-10-06"
+    assert assign[0]["is_active"] == "TRUE"
+    facts = [
+        {
+            "rehearsal_date": "2024-10-06",
+            "chorister_id": "Иван",
+            "hours_attended": 2,
+            "missed_flag": 0,
+        },
+        {
+            "rehearsal_date": "2024-10-13",
+            "chorister_id": "Иван",
+            "hours_attended": 0,
+            "missed_flag": 1,
+        },
+        {
+            "rehearsal_date": "2024-11-03",
+            "chorister_id": "Иван",
+            "hours_attended": 0,
+            "missed_flag": 1,
+        },
+    ]
+    header, rows = build_mart_attendance(dim, assign, facts)
+    by_date = {r[header.index("rehearsal_date")]: r for r in rows}
+    idx_av = header.index("available_flag")
+    idx_active = header.index("is_active")
+    idx_exit = header.index("exit_date")
+
+    assert by_date["2024-10-06"][idx_av] == 1
+    assert by_date["2024-10-06"][idx_active] is True
+    assert by_date["2024-10-06"][idx_exit] == "2024-10-07"
+    # After last visit: already exited, so November (and later October misses after exit) are out.
+    assert by_date["2024-10-13"][idx_av] == 0
+    assert by_date["2024-11-03"][idx_av] == 0
+    assert by_date["2024-11-03"][idx_active] is False
+
+
+def test_ex_never_attended_exit_equals_joined() -> None:
+    raw = [
+        ["Tag", "Joined", "tgid", "Who", "06.10.24"],
+        ["exBass", "01.09.24", "", "Пётр", ""],
+    ]
+    dim, assign = _tables_from_raw(raw)
+    assert dim[0]["exit_date"] == "2024-09-01"
+    assert assign[0]["valid_to"] == "2024-09-01"
+    facts = [
+        {
+            "rehearsal_date": "2024-10-06",
+            "chorister_id": "Пётр",
+            "hours_attended": 0,
+            "missed_flag": 1,
+        },
+    ]
+    header, rows = build_mart_attendance(dim, assign, facts)
+    assert rows[0][header.index("available_flag")] == 0
+    assert rows[0][header.index("is_active")] is False
+    assert rows[0][header.index("exit_date")] == "2024-09-01"

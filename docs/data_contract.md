@@ -49,8 +49,16 @@ Columns:
 - `tgid` (string, nullable)
 - `full_name` (string)
 - `joined_date` (date)
+- `exit_date` (date, nullable) — first day out of the choir; empty if still a member
 - `created_at` (datetime)
 - `updated_at` (datetime)
+
+`exit_date` is derived, not stored in RAW:
+- if `Tag` does not start with `ex` → empty
+- if `ex*` and the row has at least one non-empty attendance cell → day after that last visit (`last_attended + 1` calendar day)
+- if `ex*` and never attended → `joined_date`
+
+This keeps past months in the roster: marking someone `ex` in November must not drop them from October stats for dates before `exit_date`.
 
 ID rule:
 - if `tgid` present => `chorister_id = "tgid:" + tgid`
@@ -68,11 +76,13 @@ Columns:
 - `valid_to` (date, nullable)
 
 Rules:
-- `is_active = false` if Tag starts with `ex`, else true
 - `voice_part = Tag without "ex" prefix`
+- `is_active` on an assignment row means the person was in the choir **during that period** (not “currently tagged ex”)
 - default period:
   - `valid_from = joined_date`
-  - `valid_to = NULL`
+  - if current member → `valid_to = NULL`
+  - if `ex*` → `valid_to` = last visit on that RAW row (inclusive), or `joined_date` if never attended
+- override voice-part history: closed periods unchanged; if current Tag is `ex*`, the last open period is closed with the same `valid_to` rule
 Note: true historical changes are only possible if they are reflected as separate rows in RAW.
 
 #### `dim_song`
@@ -132,18 +142,20 @@ Columns:
 - `chorister_id` (string)
 - `full_name` (string)
 - `joined_date` (date, display)
+- `exit_date` (date, nullable)
 - `voice_part` (string)
 - `tgid` (string, nullable) — Telegram username/ID from `dim_chorister`, for alerts
-- `is_active` (bool)
+- `is_active` (bool) — in the choir **on this rehearsal_date**
 - `hours_attended` (number)
 - `available_hours` (number: max hours_attended on this rehearsal_date across all choristers)
 - `attended_flag` (int 0 or 1: 1 if hours_attended > 0)
 - `missed_flag` (int 0 or 1, from fact_attendance)
-- `available_flag` (int 0 or 1: 1 if rehearsal_date >= joined_date)
+- `available_flag` (int 0 or 1: 1 if `joined_date <= rehearsal_date` and (`exit_date` empty or `rehearsal_date < exit_date`))
 
 Rules:
 - Built from `dim_chorister`, `dim_chorister_assignment`, `fact_attendance`.
-- `voice_part` and `is_active` resolved per rehearsal_date from `dim_chorister_assignment` (valid_from/valid_to).
+- `voice_part` and `is_active` resolved per rehearsal_date from `dim_chorister_assignment` (valid_from/valid_to) and `exit_date`.
+- A later `ex` tag must not rewrite earlier months: dates before `exit_date` stay available.
 
 #### `mart_song_rehearsal`
 Grain: 1 row per (song_id, rehearsal_date) from `fact_song_time`.
@@ -166,6 +178,7 @@ Columns:
 - `chorister_id` (string)
 - `full_name` (string)
 - `joined_date` (string)
+- `exit_date` (string, nullable)
 - `voice_part` (string)
 - `song_id` (string)
 - `song_name` (string)
