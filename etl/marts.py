@@ -295,7 +295,7 @@ def build_mart_attendance(
             missed_flag,
             available_flag,
         ])
-        # Column indices
+            # Column indices
     date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
     id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
     available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
@@ -310,95 +310,6 @@ def build_mart_attendance(
             cumulative_by_chorister.get(chorister_id, 0)
             + row[available_idx]
         )
-
-        row.append(cumulative_by_chorister[chorister_id])
-
-        # Column indices
-    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
-    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
-    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
-
-    # Cumulative available rehearsals per chorister
-    cumulative_by_chorister = {}
-
-    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
-        chorister_id = row[id_idx]
-
-        cumulative_by_chorister[chorister_id] = (
-            cumulative_by_chorister.get(chorister_id, 0)
-            + row[available_idx]
-        )
-
-        row.append(cumulative_by_chorister[chorister_id])
-
-        # Column indices
-    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
-    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
-    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
-
-    # Cumulative available rehearsals per chorister
-    cumulative_by_chorister = {}
-
-    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
-        chorister_id = row[id_idx]
-
-        cumulative_by_chorister[chorister_id] = (
-            cumulative_by_chorister.get(chorister_id, 0)
-            + row[available_idx]
-        )
-
-        row.append(cumulative_by_chorister[chorister_id])
-
-    # Column indices
-    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
-    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
-    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
-
-    # Cumulative available rehearsals per chorister
-    cumulative_by_chorister = {}
-
-    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
-        chorister_id = row[id_idx]
-
-        cumulative_by_chorister[chorister_id] = (
-            cumulative_by_chorister.get(chorister_id, 0)
-            + row[available_idx]
-        )
-
-        row.append(cumulative_by_chorister[chorister_id])
-
-    # Column indices
-    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
-    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
-    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
-
-    # Cumulative available rehearsals per chorister
-    cumulative_by_chorister = {}
-
-    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
-        chorister_id = row[id_idx]
-
-        cumulative_by_chorister[chorister_id] = (
-            cumulative_by_chorister.get(chorister_id, 0)
-            + row[available_idx]
-        )
-
-        row.append(cumulative_by_chorister[chorister_id])
-
-    # Column indices
-    date_idx = MART_ATTENDANCE_HEADER.index("rehearsal_date")
-    id_idx = MART_ATTENDANCE_HEADER.index("chorister_id")
-    available_idx = MART_ATTENDANCE_HEADER.index("available_flag")
-    # Cumulative available rehearsals per chorister
-    cumulative_by_chorister = {}
-
-    for row in sorted(rows, key=lambda r: (r[id_idx], r[date_idx])):
-        chorister_id = row[id_idx]
-
-        cumulative_by_chorister[chorister_id] = (
-            cumulative_by_chorister.get(chorister_id, 0)
-            + row[available_idx]
-            )
 
         row.append(cumulative_by_chorister[chorister_id])
 
